@@ -27,7 +27,7 @@ from urllib.parse import parse_qsl, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 import uuid
 
-API_ROOT = "http://k3cloud.seeed.cc:9000/K3Cloud/"
+API_ROOT = "https://k3cloud.seeed.cc/K3Cloud/"
 WAREHOUSE_ROOTS = {
     "http://192.168.1.88/CloudPLMWarehouse",
     "http://plmdoc.seeed.cc:9005/cloudplmwarehouse",
@@ -155,7 +155,21 @@ def parse_link(link: str) -> dict:
     if len(q) != len(pairs):
         raise BridgeError("客户端链接包含重复参数。")
     if q.get("LoginUrl", "").rstrip("/").lower() != API_ROOT.rstrip("/").lower():
-        raise BridgeError("登录站点与已配置的金蝶站点不一致。")
+        def site_label(value):
+            try:
+                parsed = urlsplit(value)
+                if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+                    return "（地址格式无效）"
+                host = parsed.hostname
+                if ":" in host and not host.startswith("["):
+                    host = f"[{host}]"
+                port = f":{parsed.port}" if parsed.port else ""
+                return f"{parsed.scheme.lower()}://{host}{port}{parsed.path}"[:160]
+            except ValueError:
+                return "（地址格式无效）"
+        received = site_label(q.get("LoginUrl", ""))
+        configured = site_label(API_ROOT)
+        raise BridgeError(f"登录站点不匹配。网页传入：{received}；应用配置：{configured}。此提示不含会话令牌。")
     if q.get("PLMCommand") not in {"Browser_Document", "Download_Files", "Directory_NoBiz_Selection", "Directory_Selection"}:
         raise BridgeError("请使用“下载文档”或“浏览文档”。")
     for field in ("SessionId", "UserToken", "KDServiceSessionId", "CtxKey"):
@@ -558,7 +572,7 @@ class Client:
                          "Thumbnail": "", "ParentId": "", "Size": "", "FileHash": "", "IsDirectory": "1"}]
             self.stage = "向网页确认目录"
             self.callback(True, data=data)
-            return {"ok": True, "directory": True, "message": "保存位置为下载/K3Cloud，请回到金蝶网页继续。"}
+            return {"ok": True, "directory": True, "message": "保存位置已确认为下载/K3Cloud。请回到金蝶网页，再点击“请选择文件夹”继续下载。"}
         if command == "Download_Files":
             result = self.batch(destination)
             data = {"CheckoutPath": str(destination)} if result["paths"] else {}

@@ -1,49 +1,86 @@
-"""Build the app locally and register its k3cloud URL handler."""
+"""Build an Apple Silicon app bundle with its Python runtime included."""
 import argparse
-import os
-from pathlib import Path
+import importlib.util
 import plistlib
+import platform
+from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Output .app path (default: next to this script)")
+    parser.add_argument("--no-package", action="store_true", help="Do not also create a ZIP archive")
     parser.add_argument("--no-register", action="store_true", help="Build without registering the URL handler")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("请在 macOS 上构建。")
+    if platform.machine() != "arm64":
+        parser.error("此版本仅为 Apple Silicon（arm64）构建，请在 M 系列 Mac 上运行。")
     if sys.version_info < (3, 10):
-        parser.error("需要 Python 3.10 或更新版本。")
+        parser.error("构建需要 Python 3.10 或更新版本。")
     compiler = shutil.which("swiftc")
     if not compiler:
-        parser.error("未找到 Swift 编译器，请先安装 Xcode Command Line Tools。")
+        parser.error("构建需要 Swift 编译器，请在构建用 Mac 上安装 Xcode Command Line Tools。")
+    if importlib.util.find_spec("PyInstaller") is None:
+        parser.error("构建需要 PyInstaller。请先运行 python3 -m pip install -r requirements-build.txt。")
 
     root = Path(__file__).resolve().parent
     app = (args.output or root / "K3Cloud Mac Bridge.app").expanduser().absolute()
     if app.suffix != ".app":
         parser.error("输出路径必须以 .app 结尾。")
+    if app.exists():
+        parser.error(f"输出应用已存在，请先移动或删除它：{app}")
     contents = app / "Contents"
-    (contents / "MacOS").mkdir(parents=True, exist_ok=True)
-    (contents / "Resources").mkdir(exist_ok=True)
+    (contents / "MacOS").mkdir(parents=True)
+    (contents / "Resources").mkdir()
     info = {
         "CFBundleName": "K3Cloud Mac Bridge", "CFBundleDisplayName": "金蝶文档下载助手",
-        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.8",
-        "CFBundleShortVersionString": "0.8", "CFBundleExecutable": "K3CloudMacBridge",
-        "CFBundlePackageType": "APPL", "NSHighResolutionCapable": True,
-        # Preserve stable symlinks instead of resolving Homebrew's version directory.
-        "K3CloudPythonExecutable": os.path.abspath(sys.executable),
+        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.13",
+        "CFBundleShortVersionString": "0.13", "CFBundleExecutable": "K3CloudMacBridge",
+        "CFBundlePackageType": "APPL", "CFBundleIconFile": "AppIcon.icns", "NSHighResolutionCapable": True,
         "CFBundleURLTypes": [{"CFBundleURLName": "K3Cloud File Download", "CFBundleURLSchemes": ["k3cloud"], "CFBundleTypeRole": "Viewer"}],
     }
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
-    shutil.copyfile(root / "src/bridge.py", contents / "Resources/bridge.py")
-    subprocess.run([compiler, str(root / "src/main.swift"), "-o", str(contents / "MacOS/K3CloudMacBridge"), "-framework", "AppKit"], check=True)
-    subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(app)], check=True)
-    if not args.no_register:
-        subprocess.run(["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", "-f", str(app)], check=True)
-    print("构建完成：", app)
+    try:
+        subprocess.run([compiler, str(root / "src/main.swift"), "-o", str(contents / "MacOS/K3CloudMacBridge"), "-framework", "AppKit"], check=True)
+        with tempfile.TemporaryDirectory(prefix="k3cloud-build-") as temporary:
+            work = Path(temporary)
+            iconset = work / "AppIcon.iconset"
+            iconset.mkdir()
+            for points in (16, 32, 128, 256, 512):
+                for scale in (1, 2):
+                    size = points * scale
+                    suffix = "@2x" if scale == 2 else ""
+                    subprocess.run([
+                        "/usr/bin/sips", "-z", str(size), str(size), str(root / "assets/AppIcon.png"),
+                        "--out", str(iconset / f"icon_{points}x{points}{suffix}.png"),
+                    ], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["/usr/bin/iconutil", "-c", "icns", "-o", str(contents / "Resources/AppIcon.icns"), str(iconset)], check=True)
+            subprocess.run([
+                sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm", "--onefile",
+                "--target-arch", "arm64", "--name", "K3CloudBridge",
+                "--distpath", str(work / "dist"), "--workpath", str(work / "build"),
+                "--specpath", str(work), str(root / "src/bridge.py"),
+            ], check=True)
+            runtime = work / "dist/K3CloudBridge"
+            shutil.copy2(runtime, contents / "Resources/K3CloudBridge")
+        subprocess.run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
+        if not args.no_register:
+            subprocess.run(["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", "-f", str(app)], check=True)
+        if not args.no_package:
+            archive = root / "K3Cloud Mac Bridge Apple Silicon.zip"
+            if archive.exists():
+                parser.error(f"输出压缩包已存在，请先移动或删除它：{archive}")
+            subprocess.run(["/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(app), str(archive)], check=True)
+            print("压缩包已生成：", archive)
+        print("应用已构建：", app)
+    except Exception:
+        shutil.rmtree(app, ignore_errors=True)
+        raise
 
 
 if __name__ == "__main__":

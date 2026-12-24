@@ -6,9 +6,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var detail: NSTextField!
     private var spinner: NSProgressIndicator!
     private var revealButton: NSButton!
+    private var copyDiagnosticsButton: NSButton!
     private var downloadedURLs: [URL] = []
     private var pending: [URL] = []
     private var busy = false
+    private var lastRunStartedAt = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         makeWindow()
@@ -25,17 +27,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status = NSTextField(labelWithString: "已就绪")
         status.font = .boldSystemFont(ofSize: 22)
         status.frame = NSRect(x: 28, y: 174, width: 510, height: 32)
-        detail = NSTextField(wrappingLabelWithString: "在金蝶的 PLM 文档列表中勾选多份 PDF、ZIP 或 XLSX，点击“下载文档”，再点击弹窗中的第二步。下载完成后，文件保存在“下载/K3Cloud”。")
+        detail = NSTextField(wrappingLabelWithString: "在金蝶网页点击“下载文档”后，按提示点击“请选择文件夹”打开本助手。保存位置确认后，回到金蝶再点一次“请选择文件夹”，助手就会开始下载。")
         detail.frame = NSRect(x: 28, y: 76, width: 510, height: 84)
         detail.font = .systemFont(ofSize: 14)
-        spinner = NSProgressIndicator(frame: NSRect(x: 28, y: 34, width: 20, height: 20))
+        spinner = NSProgressIndicator(frame: NSRect(x: 205, y: 30, width: 20, height: 20))
         spinner.style = .spinning
         spinner.isDisplayedWhenStopped = false
+        copyDiagnosticsButton = NSButton(title: "复制诊断信息", target: self, action: #selector(copyDiagnostics))
+        copyDiagnosticsButton.frame = NSRect(x: 28, y: 22, width: 160, height: 36)
+        copyDiagnosticsButton.bezelStyle = .rounded
+        copyDiagnosticsButton.isEnabled = false
         revealButton = NSButton(title: "在 Finder 中显示", target: self, action: #selector(reveal))
         revealButton.frame = NSRect(x: 364, y: 22, width: 180, height: 36)
         revealButton.bezelStyle = .rounded
         revealButton.isEnabled = false
-        [status!, detail!, spinner!, revealButton!].forEach { content.addSubview($0) }
+        [status!, detail!, spinner!, copyDiagnosticsButton!, revealButton!].forEach { content.addSubview($0) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -44,6 +50,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !downloadedURLs.isEmpty {
             NSWorkspace.shared.activateFileViewerSelecting(downloadedURLs)
         }
+    }
+
+    @objc private func copyDiagnostics() {
+        var report = [
+            "K3Cloud Mac Bridge 诊断信息",
+            "时间：\(ISO8601DateFormatter().string(from: Date()))",
+            "状态：\(status.stringValue)",
+            "提示：\(detail.stringValue)",
+        ]
+        let logURL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/K3CloudMacBridge/latest-error.json")
+        if let attributes = try? FileManager.default.attributesOfItem(atPath: logURL.path),
+           let modified = attributes[.modificationDate] as? Date,
+           modified >= lastRunStartedAt,
+           let log = try? String(contentsOf: logURL, encoding: .utf8) {
+            report.append("本次运行日志：")
+            report.append(log)
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(report.joined(separator: "\n"), forType: .string)
+        copyDiagnosticsButton.title = "诊断信息已复制"
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -64,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if pending.isEmpty {
             status.stringValue = "不支持此链接"
             detail.stringValue = "请回到金蝶网页，点击引导窗口第 2 步的文档链接。"
+            copyDiagnosticsButton.isEnabled = true
             return
         }
         startNext()
@@ -73,6 +101,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !pending.isEmpty else { return }
         let url = pending.removeFirst()
         busy = true
+        lastRunStartedAt = Date()
+        copyDiagnosticsButton.title = "复制诊断信息"
+        copyDiagnosticsButton.isEnabled = false
         downloadedURLs = []
         revealButton.isEnabled = false
         status.stringValue = "正在下载文件…"
@@ -88,14 +119,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.downloadedURLs = paths.map { URL(fileURLWithPath: $0) }
                 self.revealButton.isEnabled = !paths.isEmpty
                 let ok = result["ok"] as? Bool == true
+                self.copyDiagnosticsButton.isEnabled = !ok
                 if result["directory"] as? Bool == true {
-                    self.status.stringValue = "已确认保存位置"
+                    self.status.stringValue = "保存位置已确认"
                 } else if ok {
                     self.status.stringValue = "下载完成，校验通过"
                 } else {
                     self.status.stringValue = paths.isEmpty ? "下载未完成" : "部分文档下载完成"
                 }
                 var details = [result["message"] as? String ?? "请在网页重新发起下载。"]
+                if result["directory"] as? Bool == true {
+                    details = ["请回到金蝶网页，再点击“请选择文件夹”继续。助手随后会自动开始下载并保存到“下载/K3Cloud”。"]
+                }
                 if let first = self.downloadedURLs.first {
                     details.append(paths.count == 1 ? first.lastPathComponent : "保存位置：下载/K3Cloud")
                 }
@@ -109,16 +144,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func download(_ raw: String) -> [String: Any] {
-        guard let script = Bundle.main.url(forResource: "bridge", withExtension: "py") else {
-            return ["ok": false, "message": "应用文件不完整，请重新构建。"]
-        }
-        guard let python = Bundle.main.object(forInfoDictionaryKey: "K3CloudPythonExecutable") as? String,
-              FileManager.default.isExecutableFile(atPath: python) else {
-            return ["ok": false, "message": "未找到构建时使用的 Python 3，请在这台 Mac 上重新运行 build.command。"]
+        guard let bridge = Bundle.main.url(forResource: "K3CloudBridge", withExtension: nil),
+              FileManager.default.isExecutableFile(atPath: bridge.path) else {
+            return ["ok": false, "message": "应用文件不完整，请重新解压完整的应用包。"]
         }
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: python)
-        process.arguments = ["-I", "-B", script.path]
+        process.executableURL = bridge
         let input = Pipe(), output = Pipe()
         process.standardInput = input
         process.standardOutput = output

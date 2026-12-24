@@ -1,38 +1,45 @@
-# 金蝶文档下载助手（macOS）源码包 v0.8
+# 金蝶文档下载助手（Apple Silicon）v0.13
 
 在 Mac 上接收公司 K3Cloud 网页的 `k3cloud://` 链接，使用当前用户的会话下载单份或批量 PLM 文档（PDF、ZIP 或 XLSX），解包并验证完整性后保存到 `~/Downloads/K3Cloud/`。
 
 这是针对当前公司站点的本地适配工具，需要收件人自己的金蝶账号、相应文件权限和公司网络连接。
 
-## 在另一台 Mac 上安装
+## v0.13 更新
 
-### 1. 准备依赖（只需一次）
+- 提供 Apple Silicon arm64 应用压缩包，Python 运行时包含在应用中，使用者无需安装 Xcode Command Line Tools 或 Python。
+- 应用窗口说明金蝶目录确认步骤，并提供一键复制诊断信息。
+- 日志仅保留失败阶段、错误类别、HTTP 状态码和代码位置。站点不匹配提示会显示脱敏地址，不包含链接参数和会话令牌。
+- 使用网页实际传入的 HTTPS 登录站点配置，并添加应用图标。
+- 应用尚未 Apple 公证，首次打开时需在 Finder 中确认。
 
-- macOS，安装 Xcode Command Line Tools（包含 Swift 编译器）。在终端运行 `xcode-select --install`，完成系统安装窗口。
-- Python 3.10 或更新版本。可以从 <https://www.python.org/downloads/macos/> 安装；已有 Homebrew 的用户也可以运行 `brew install python`。
-- 使用 macOS 的 `/usr/bin/openssl`，无需安装任何 pip 包。
+## 普通用户直接使用
 
-可以在终端运行 `swiftc --version` 和 `python3 --version` 检查依赖。构建脚本会记录这台 Mac 实际使用的 Python 路径，不要求固定的 Homebrew 安装目录。
+1. 下载 **K3Cloud Mac Bridge Apple Silicon.zip**，双击解压。
+2. 将 **K3Cloud Mac Bridge.app** 放到希望长期保留的位置。可以放到“应用程序”文件夹。
+3. 第一次打开时，在 Finder 中按住 Control 点按应用，选择“打开”，再在系统提示中确认“打开”。应用没有 Apple 开发者签名和公证，所以 macOS 会显示首次运行确认。
+4. 打开应用一次，再回到金蝶网页登录并发起文档下载。
 
-### 2. 解压并构建
+应用内包含 Python 运行时。使用者无需安装 Xcode Command Line Tools、Python、Homebrew 或 pip 包。运行时使用 macOS 自带的 `/usr/bin/openssl`。
 
-把源码文件夹放到打算长期保留的位置，例如用户目录下。双击 **build.command**，或在终端进入解压后的文件夹运行：
+此压缩包仅适用于 Apple Silicon Mac（M1 及更新系列），并需要连接公司网络和使用有权限的金蝶账号。
+
+## 维护者从源码构建
+
+在 Apple Silicon Mac 上安装 Xcode Command Line Tools、Python 3.10 或更新版本，然后安装构建依赖：
 
 ```sh
-python3 build.py
+python3 -m pip install -r requirements-build.txt
 ```
 
-成功后，同一文件夹下会生成 **K3Cloud Mac Bridge.app**，并注册 `k3cloud://` 链接处理。无需 `sudo`，无需下载 Windows 引导程序。
+双击 **build.command**，或运行 `python3 build.py`。构建完成后会生成应用和 **K3Cloud Mac Bridge Apple Silicon.zip**，并在构建机上注册 `k3cloud://` 链接处理。
 
-每台 Mac 都应在本机从源码构建；生成的应用使用本机 CPU 架构和 Python 路径。构建后保留 `.app` 的位置；如果移动源码文件夹，请先退出助手，在新位置重新构建以更新链接注册。
-
-> 已在 Apple Silicon Mac 上实测。Intel Mac 可在本机尝试构建，目前未做实机验证。应用使用本地临时签名，未做 Apple 公证；本源码包不是双击即可运行的通用二进制安装包。
+构建需要联网安装 PyInstaller，但接收压缩包的用户不需要构建工具。应用采用本地临时签名，未做 Apple 公证，因此首次打开需要在 Finder 中确认。无需付费开发者账号。
 
 ### 3. 从金蝶网页下载
 
 1. 连接公司网络，在浏览器登录金蝶。
 2. 在物料的 PLM 文档列表中，勾选要保存的 PDF、ZIP 或 XLSX 左侧的复选框。
-3. 点击 **下载文档**。按网页弹窗提示打开 **K3Cloud Mac Bridge**。若先提示选择文件夹，助手会向网页确认使用 **下载/K3Cloud**。回到网页继续打开下载任务。
+3. 点击 **下载文档**。在金蝶弹窗中点击第 2 步的 **请选择文件夹**，这会打开 **K3Cloud Mac Bridge** 并确认保存位置。看到助手提示“保存位置已确认”后，回到金蝶网页，再点击一次 **请选择文件夹**。这一次助手会接管并开始下载。
 4. 助手逐份下载并校验，结束时显示已保存份数。点击 **在 Finder 中显示** 可以查看本次成功的文件。单份仍可通过 **浏览文档** 下载。
 
 文件保存在当前用户的 **下载/K3Cloud**。同名文件自动追加序号并保留原扩展名，不覆盖已有文件。ZIP 和 XLSX 均以原文件保存，助手不会解压 ZIP 内容，也不会改写表格。
@@ -59,17 +66,19 @@ python3 build.py
 - **会话或任务已过期**：重新登录金蝶，重新发起“浏览文档”。旧链接可能失效。
 - **电子仓连接失败**：检查公司内网连接及当前账号的文档权限。
 - **旧代理导致下载失败**：v0.4 对已配置的公司金蝶及电子仓使用直连，避免助手继承已经停用的本地代理端口；无需修改系统代理。仍需连接公司网络。
-- **其他下载错误**：v0.4 显示失败步骤和错误类别，不再把所有异常都提示为重新登录。最近一次错误诊断保存在 `~/Library/Logs/K3CloudMacBridge/latest-error.json`，只含时间、步骤、错误类别及代码位置，不含会话、请求内容或文档内容。
-- **未找到 Python**：安装或升级 Python 后，退出助手，重新运行 `build.command` 或 `python3 build.py`。
+- **其他下载错误**：失败后点击助手窗口中的 **复制诊断信息**，可复制错误提示及本次运行日志，方便提交问题。最近一次错误日志保存在 `~/Library/Logs/K3CloudMacBridge/latest-error.json`，只记录时间、失败阶段、错误类别、HTTP 状态码及代码位置；不会记录完整启动链接、会话令牌、请求内容或文档内容。登录站点不匹配时，窗口会显示网页传入地址和应用配置地址，不显示查询参数。
+- **双击应用时被 macOS 拦截**：在 Finder 中按住 Control 点按应用，选择“打开”，并确认系统提示。只从你信任的来源取得应用。
 - **网页仍停留在等待窗口**：以助手的完成状态为准；已下载时可以手动关闭网页等待窗口。
 
 ## 源码和验证
 
 | 文件 | 用途 |
 | --- | --- |
-| `src/main.swift` | macOS 窗口、链接接收与下载程序启动 |
+| `src/main.swift` | macOS 窗口、链接接收、诊断复制与下载程序启动 |
 | `src/bridge.py` | 任务请求、电子仓传输、PLM 解包、校验及完成回调 |
-| `build.py` / `build.command` | 本机编译、签名与链接注册 |
+| `build.py` / `build.command` | 编译 Apple Silicon 应用、打包 Python 运行时、签名与链接注册 |
+| `requirements-build.txt` | 构建时使用的 PyInstaller |
+| `assets/AppIcon.png` | macOS 应用图标源图 |
 | `tests/test_bridge.py` | 连接、批量回调、任务匹配、协议、诊断和文件处理测试 |
 | `tests/fixtures/` | 人工生成的旧版协议测试样本，不含业务文档 |
 | `NOTICE.md` | 来源与分发范围说明 |
@@ -93,10 +102,10 @@ v0.7 的 25 项测试通过，新增 ZIP / XLSX 直接文件与 PLM 封装传输
 
 2026-11-17 用户反馈新版已可下载；下载目录中的实际 XLSX 文件（7,553,746 字节）经工作簿结构及全部 ZIP 条目 CRC 校验通过。ZIP 支持经过直接文件和 PLM 封装的自动测试；本轮未完成网页 ZIP 实测。
 
-如需仅构建而不注册链接：
+如需仅构建应用而不注册链接或生成压缩包：
 
 ```sh
-python3 build.py --no-register --output "/目标文件夹/K3Cloud Mac Bridge.app"
+python3 build.py --no-register --no-package --output "/目标文件夹/K3Cloud Mac Bridge.app"
 ```
 
 ## 会话数据

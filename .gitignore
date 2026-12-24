@@ -5,5 +5,8 @@ requests/
 research/
 .DS_Store
 dist/
+.build-venv/
+build/
+K3Cloud Mac Bridge Apple Silicon.zip
 backups/
 downloads/

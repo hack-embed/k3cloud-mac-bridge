@@ -2,14 +2,20 @@
 # Build in this folder, including when Finder launches the script.
 cd -- "${0:A:h}" || exit 1
 task_python=''
-for candidate in "$(command -v python3)" /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+for candidate in "$(command -v python3.12)" /opt/homebrew/bin/python3.12 "$(command -v python3)" /opt/homebrew/bin/python3 /usr/local/bin/python3; do
     if [[ -x "$candidate" ]] && "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
         task_python="$candidate"
         break
     fi
 done
 if [[ -z "$task_python" ]]; then
-    print '未找到 Python 3，请先按照 README.md 安装 Python 3.10 或更新版本。'
+    print '未找到 Python 3.10 或更新版本，请先安装 Python 3.12。'
+    read -r '?按回车退出。'
+    exit 1
+fi
+if ! "$task_python" -c 'import PyInstaller' 2>/dev/null; then
+    print '构建工具 PyInstaller 尚未安装。请在终端运行：'
+    print "\"$task_python\" -m pip install -r requirements-build.txt"
     read -r '?按回车退出。'
     exit 1
 fi
