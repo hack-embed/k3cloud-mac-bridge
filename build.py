@@ -39,14 +39,18 @@ def main():
     (contents / "Resources").mkdir()
     info = {
         "CFBundleName": "K3Cloud Mac Bridge", "CFBundleDisplayName": "金蝶文档下载助手",
-        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.13",
-        "CFBundleShortVersionString": "0.13", "CFBundleExecutable": "K3CloudMacBridge",
+        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.14",
+        "CFBundleShortVersionString": "0.14", "CFBundleExecutable": "K3CloudMacBridge",
         "CFBundlePackageType": "APPL", "CFBundleIconFile": "AppIcon.icns", "NSHighResolutionCapable": True,
+        "LSMinimumSystemVersion": "15.0",
         "CFBundleURLTypes": [{"CFBundleURLName": "K3Cloud File Download", "CFBundleURLSchemes": ["k3cloud"], "CFBundleTypeRole": "Viewer"}],
     }
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     try:
-        subprocess.run([compiler, str(root / "src/main.swift"), "-o", str(contents / "MacOS/K3CloudMacBridge"), "-framework", "AppKit"], check=True)
+        subprocess.run([
+            compiler, "-target", "arm64-apple-macosx15.0", str(root / "src/main.swift"),
+            "-o", str(contents / "MacOS/K3CloudMacBridge"), "-framework", "AppKit",
+        ], check=True)
         with tempfile.TemporaryDirectory(prefix="k3cloud-build-") as temporary:
             work = Path(temporary)
             iconset = work / "AppIcon.iconset"

@@ -1,8 +1,13 @@
-# 金蝶文档下载助手（Apple Silicon）v0.13
+# 金蝶文档下载助手（Apple Silicon）v0.14
 
 在 Mac 上接收公司 K3Cloud 网页的 `k3cloud://` 链接，使用当前用户的会话下载单份或批量 PLM 文档（PDF、ZIP 或 XLSX），解包并验证完整性后保存到 `~/Downloads/K3Cloud/`。
 
 这是针对当前公司站点的本地适配工具，需要收件人自己的金蝶账号、相应文件权限和公司网络连接。
+
+## v0.14 更新
+
+- 支持 macOS 15.0 及更新版本，包括 macOS 15.6.1；已在较新 macOS 上重新编译启动程序。
+- 继续提供 Apple Silicon arm64 应用压缩包，Python 运行时包含在应用中，无需安装 Xcode Command Line Tools 或 Python。
 
 ## v0.13 更新
 

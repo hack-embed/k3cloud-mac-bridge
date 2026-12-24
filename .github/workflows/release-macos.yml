@@ -1,0 +1,41 @@
+name: Build and publish macOS release
+
+on:
+  push:
+    tags:
+      - "v0.14"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packaging dependency
+        run: python -m pip install -r requirements-build.txt
+
+      - name: Build Apple Silicon app
+        run: python build.py --no-register
+
+      - name: Verify minimum macOS version
+        run: |
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' 'K3Cloud Mac Bridge.app/Contents/Info.plist')" = "15.0"
+          xcrun vtool -show-build 'K3Cloud Mac Bridge.app/Contents/MacOS/K3CloudMacBridge' | grep -Eq 'minos 15\.0'
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            'K3Cloud Mac Bridge Apple Silicon.zip' \
+            --title 'K3Cloud Mac Bridge v0.14' \
+            --notes '支持 macOS 15.0 及更新版本（Apple Silicon）。此版本重新编译了原生启动程序，并保留内置 Python 运行时。'
