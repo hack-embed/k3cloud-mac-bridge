@@ -10,7 +10,7 @@
 
 项目原创源码和文档按仓库根目录的 MIT License 授权。MIT 允许商业使用、修改和再分发，并不代表金蝶对本项目、其接入方式或任何金蝶服务授予许可。
 
-`assets/AppIcon.png` 不在 MIT License 授权范围内；其权利归原权利人所有。第三方组件也继续适用各自的许可证。
+`assets/AppIcon.png` 不在 MIT License 授权范围内；其权利归原权利人所有。第三方组件也继续适用各自的许可证。构建包包含 certifi 的 CA 证书包，遵循其 Mozilla Public License 2.0 许可。
 
 ## 使用责任
 

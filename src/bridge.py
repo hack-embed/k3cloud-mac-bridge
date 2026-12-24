@@ -19,12 +19,14 @@ import subprocess
 import tempfile
 import traceback
 import socket
+import ssl
 import struct
 import zlib
 import zipfile
+import certifi
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlsplit
-from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler, ProxyHandler
 import uuid
 
 API_ROOT = "https://k3cloud.seeed.cc/K3Cloud/"
@@ -72,6 +74,8 @@ def failure_message(exc: Exception, stage: str) -> str:
         detail = "连接超时，请检查公司网络后重试。"
     elif isinstance(reason, socket.gaierror):
         detail = "无法解析服务器地址，请检查公司网络。"
+    elif isinstance(reason, ssl.SSLCertVerificationError):
+        detail = "服务器证书校验失败，请检查公司网络或证书配置后重试。"
     elif isinstance(reason, ConnectionRefusedError):
         detail = "服务器拒绝连接，请检查公司网络后重试。"
     elif isinstance(reason, PermissionError):
@@ -97,6 +101,9 @@ def record_failure(exc: Exception, stage: str, path: Path = DIAGNOSTIC_PATH):
             for f in traceback.extract_tb(current.__traceback__)]}
         if isinstance(current, HTTPError):
             item["http_status"] = current.code
+        if isinstance(current, ssl.SSLCertVerificationError):
+            item["verify_code"] = current.verify_code
+            item["verify_message"] = current.verify_message
         if isinstance(current, OSError) and isinstance(current.errno, int):
             item["errno"] = current.errno
         chain.append(item)
@@ -366,7 +373,8 @@ class Client:
         # All destinations are explicitly restricted to this company's services.
         # A long-running GUI app can inherit a defunct local proxy at launch;
         # do not route these company requests through ambient proxy settings.
-        self.opener = build_opener(ProxyHandler({}), NoRedirect)
+        tls = ssl.create_default_context(cafile=certifi.where())
+        self.opener = build_opener(ProxyHandler({}), NoRedirect, HTTPSHandler(context=tls))
 
     def api(self, service: str, method: str, parameters: list):
         allowed = {("WarehouseBusinessService", "GetTask"),

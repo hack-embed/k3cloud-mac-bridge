@@ -39,8 +39,8 @@ def main():
     (contents / "Resources").mkdir()
     info = {
         "CFBundleName": "K3Cloud Mac Bridge", "CFBundleDisplayName": "金蝶文档下载助手",
-        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.14",
-        "CFBundleShortVersionString": "0.14", "CFBundleExecutable": "K3CloudMacBridge",
+        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.15",
+        "CFBundleShortVersionString": "0.15", "CFBundleExecutable": "K3CloudMacBridge",
         "CFBundlePackageType": "APPL", "CFBundleIconFile": "AppIcon.icns", "NSHighResolutionCapable": True,
         "LSMinimumSystemVersion": "15.0",
         "CFBundleURLTypes": [{"CFBundleURLName": "K3Cloud File Download", "CFBundleURLSchemes": ["k3cloud"], "CFBundleTypeRole": "Viewer"}],
@@ -67,6 +67,7 @@ def main():
             subprocess.run([
                 sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm", "--onefile",
                 "--target-arch", "arm64", "--name", "K3CloudBridge",
+                "--collect-data", "certifi",
                 "--distpath", str(work / "dist"), "--workpath", str(work / "build"),
                 "--specpath", str(work), str(root / "src/bridge.py"),
             ], check=True)

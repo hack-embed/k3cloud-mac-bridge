@@ -3,7 +3,7 @@ name: Build and publish macOS release
 on:
   push:
     tags:
-      - "v0.14"
+      - "v0.15"
 
 permissions:
   contents: write
@@ -37,5 +37,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             'K3Cloud Mac Bridge Apple Silicon.zip' \
-            --title 'K3Cloud Mac Bridge v0.14' \
-            --notes '支持 macOS 15.0 及更新版本（Apple Silicon）。此版本重新编译了原生启动程序，并保留内置 Python 运行时。'
+            --title 'K3Cloud Mac Bridge v0.15' \
+            --notes '支持 macOS 15.0 及更新版本（Apple Silicon）。修复内置 Python 运行时缺少 CA 根证书导致的 HTTPS 证书校验失败，仍会验证服务器证书。'
