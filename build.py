@@ -26,7 +26,13 @@ def check_runtime(runtime, work):
     binary = work / "embedded-binary"
     for name, entry in archive.toc.items():
         if entry[-1] == "b":
-            binary.write_bytes(archive.extract(name))
+            contents = archive.extract(name)
+            # Some PyInstaller versions classify certificate data as binaries.
+            if contents[:4].hex() not in {"cffaedfe", "cafebabe", "cafebabf", "feedfacf"}:
+                if name.endswith((".dylib", ".so", "/Python")):
+                    raise RuntimeError(f"无法识别动态库格式：{name}")
+                continue
+            binary.write_bytes(contents)
             check_deployment(binary, name)
 
 
@@ -59,8 +65,8 @@ def main():
     (contents / "Resources").mkdir()
     info = {
         "CFBundleName": "K3Cloud Mac Bridge", "CFBundleDisplayName": "金蝶文档下载助手",
-        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.16",
-        "CFBundleShortVersionString": "0.16", "CFBundleExecutable": "K3CloudMacBridge",
+        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.16.1",
+        "CFBundleShortVersionString": "0.16.1", "CFBundleExecutable": "K3CloudMacBridge",
         "CFBundlePackageType": "APPL", "CFBundleIconFile": "AppIcon.icns", "NSHighResolutionCapable": True,
         "LSMinimumSystemVersion": "15.0",
         "CFBundleURLTypes": [{"CFBundleURLName": "K3Cloud File Download", "CFBundleURLSchemes": ["k3cloud"], "CFBundleTypeRole": "Viewer"}],

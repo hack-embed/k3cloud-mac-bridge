@@ -3,7 +3,7 @@ name: Build and publish macOS release
 on:
   push:
     tags:
-      - "v0.16"
+      - "v0.16.1"
 
 permissions:
   contents: write
@@ -37,5 +37,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             'K3Cloud Mac Bridge Apple Silicon.zip' \
-            --title 'K3Cloud Mac Bridge v0.16' \
+            --title 'K3Cloud Mac Bridge v0.16.1' \
             --notes '适用于 Apple Silicon 和 macOS 15.0 及以上版本。新增 PPT、PPTX 单份及批量下载，更新 K3 文件夹图标。修正本地预览版内置 Python 的系统版本要求，细化启动失败诊断。'
