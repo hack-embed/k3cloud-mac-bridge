@@ -55,6 +55,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func copyDiagnostics() {
         var report = [
             "K3Cloud Mac Bridge 诊断信息",
+            "版本：\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "未知")",
+            "系统：\(ProcessInfo.processInfo.operatingSystemVersionString)",
             "时间：\(ISO8601DateFormatter().string(from: Date()))",
             "状态：\(status.stringValue)",
             "提示：\(detail.stringValue)",
@@ -156,14 +158,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         process.standardError = FileHandle.nullDevice
         do {
             try process.run()
-            input.fileHandleForWriting.write(Data(raw.utf8))
-            try input.fileHandleForWriting.close()
-            let data = output.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            return (try JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? ["ok": false]
         } catch {
-            return ["ok": false, "message": "无法启动下载程序，请检查应用文件。"]
+            return ["ok": false, "message": "无法启动下载程序（系统错误码 \((error as NSError).code)）。请重新解压完整应用。"]
         }
+        do {
+            try input.fileHandleForWriting.write(contentsOf: Data(raw.utf8))
+            try input.fileHandleForWriting.close()
+        } catch {
+            try? input.fileHandleForWriting.close()
+            return ["ok": false, "message": "未能传递下载任务（错误码 \((error as NSError).code)）。"]
+        }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              result["ok"] is Bool else {
+            let reason = process.terminationReason == .uncaughtSignal ? "信号" : "退出码"
+            let detail = data.isEmpty ? "下载程序未返回结果" : "无法读取下载程序的返回数据"
+            return ["ok": false, "message": "\(detail)（\(reason) \(process.terminationStatus)）。请复制诊断信息。"]
+        }
+        return result
     }
 }
 

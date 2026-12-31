@@ -1,8 +1,13 @@
-# 金蝶文档下载助手（Apple Silicon）v0.15
+# 金蝶文档下载助手（Apple Silicon）v0.16
 
-在 Mac 上接收公司 K3Cloud 网页的 `k3cloud://` 链接，使用当前用户的会话下载单份或批量 PLM 文档（PDF、ZIP 或 XLSX），解包并验证完整性后保存到 `~/Downloads/K3Cloud/`。
+在 Mac 上接收公司 K3Cloud 网页的 `k3cloud://` 链接，使用当前用户的会话下载单份或批量 PLM 文档（PDF、ZIP、XLSX、PPT 或 PPTX），解包并验证完整性后保存到 `~/Downloads/K3Cloud/`。
 
 这是针对当前公司站点的本地适配工具，需要收件人自己的金蝶账号、相应文件权限和公司网络连接。
+
+## v0.16 更新
+
+- 更新蓝白笑脸和 K3 文件夹图标。构建时检查内置 Python 及动态库的最低 macOS 版本，诊断信息增加应用和系统版本。
+- 单份和批量下载增加 PPT 和 PPTX 支持，按原格式保存。支持传统二进制 PPT 和标准 PPTX，暂不支持以密码加密的 PPTX。
 
 ## v0.15 更新
 
@@ -48,7 +53,7 @@ python3 -m pip install -r requirements-build.txt
 ### 3. 从金蝶网页下载
 
 1. 连接公司网络，在浏览器登录金蝶。
-2. 在物料的 PLM 文档列表中，勾选要保存的 PDF、ZIP 或 XLSX 左侧的复选框。
+2. 在物料的 PLM 文档列表中，勾选要保存的 PDF、ZIP、XLSX、PPT 或 PPTX 左侧的复选框。
 3. 点击 **下载文档**。在金蝶弹窗中点击第 2 步的 **请选择文件夹**，这会打开 **K3Cloud Mac Bridge** 并确认保存位置。看到助手提示“保存位置已确认”后，回到金蝶网页，再点击一次 **请选择文件夹**。这一次助手会接管并开始下载。
 4. 助手逐份下载并校验，结束时显示已保存份数。点击 **在 Finder 中显示** 可以查看本次成功的文件。单份仍可通过 **浏览文档** 下载。
 
@@ -56,8 +61,8 @@ python3 -m pip install -r requirements-build.txt
 
 ## 支持范围
 
-- 支持当前公司站点通过 **下载文档** 批量下载或通过 **浏览文档** 下载单份 PDF、ZIP 或 XLSX，每份不超过 1 GB。
-- 支持直接 PDF / ZIP / XLSX、`KD_0_PLM` 和旧版 `KD_C_PLM` / `LD_C_PLM` 分块封装，保存前校验原文件 SHA-1。
+- 支持当前公司站点通过 **下载文档** 批量下载或通过 **浏览文档** 下载单份 PDF、ZIP、XLSX、PPT 或 PPTX，每份不超过 1 GB。
+- 支持直接 PDF / ZIP / XLSX / PPT / PPTX、`KD_0_PLM` 和旧版 `KD_C_PLM` / `LD_C_PLM` 分块封装，保存前校验原文件 SHA-1。
 - 批量任务中要求客户端添加水印的 PDF 会提示失败，其余文档继续处理。尚未实现 CAD、编辑、上传或 Windows 客户端的其他功能。
 - 只连接源码明确配置的公司金蝶站点及电子仓，不自动适配其他公司的部署。
 - 不需要 IE、ActiveX、Windows 虚拟机或本地 HTTPS 证书。
@@ -87,7 +92,7 @@ python3 -m pip install -r requirements-build.txt
 | `src/main.swift` | macOS 窗口、链接接收、诊断复制与下载程序启动 |
 | `src/bridge.py` | 任务请求、电子仓传输、PLM 解包、校验及完成回调 |
 | `build.py` / `build.command` | 编译 Apple Silicon 应用、打包 Python 运行时、签名与链接注册 |
-| `requirements-build.txt` | 构建时使用的 PyInstaller |
+| `requirements-build.txt` | PyInstaller、certifi 和 olefile |
 | `assets/AppIcon.png` | macOS 应用图标源图 |
 | `tests/test_bridge.py` | 连接、批量回调、任务匹配、协议、诊断和文件处理测试 |
 | `tests/fixtures/` | 人工生成的旧版协议测试样本，不含业务文档 |

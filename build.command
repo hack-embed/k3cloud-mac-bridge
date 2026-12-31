@@ -13,8 +13,8 @@ if [[ -z "$task_python" ]]; then
     read -r '?按回车退出。'
     exit 1
 fi
-if ! "$task_python" -c 'import PyInstaller' 2>/dev/null; then
-    print '构建工具 PyInstaller 尚未安装。请在终端运行：'
+if ! "$task_python" -c 'import PyInstaller, certifi, olefile' 2>/dev/null; then
+    print '构建依赖不完整。请在终端运行：'
     print "\"$task_python\" -m pip install -r requirements-build.txt"
     read -r '?按回车退出。'
     exit 1
@@ -22,7 +22,7 @@ fi
 "$task_python" build.py
 task_status=$?
 if (( task_status == 0 )); then
-    print '现在可以回到金蝶网页，勾选多份 PDF、ZIP 或 XLSX 并点击“下载文档”。'
+    print '现在可以回到金蝶网页，勾选多份 PDF、ZIP、XLSX、PPT 或 PPTX 并点击“下载文档”。'
 else
     print '构建未完成，请按照上方错误提示和 README.md 检查依赖。'
 fi

@@ -3,11 +3,31 @@ import argparse
 import importlib.util
 import plistlib
 import platform
+import re
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+
+
+def check_deployment(binary, name):
+    output = subprocess.check_output(["otool", "-arch", "arm64", "-l", str(binary)], text=True)
+    match = re.search(r"\bminos\s+([0-9.]+)", output)
+    if not match or tuple(map(int, match[1].split("."))) > (15, 0, 0):
+        version = match[1] if match else "未知"
+        raise RuntimeError(f"{name} 的最低 macOS 版本为 {version}，请使用兼容 macOS 15 的构建环境。")
+
+
+def check_runtime(runtime, work):
+    from PyInstaller.archive.readers import CArchiveReader
+    check_deployment(runtime, runtime.name)
+    archive = CArchiveReader(str(runtime))
+    binary = work / "embedded-binary"
+    for name, entry in archive.toc.items():
+        if entry[-1] == "b":
+            binary.write_bytes(archive.extract(name))
+            check_deployment(binary, name)
 
 
 def main():
@@ -25,8 +45,8 @@ def main():
     compiler = shutil.which("swiftc")
     if not compiler:
         parser.error("构建需要 Swift 编译器，请在构建用 Mac 上安装 Xcode Command Line Tools。")
-    if importlib.util.find_spec("PyInstaller") is None:
-        parser.error("构建需要 PyInstaller。请先运行 python3 -m pip install -r requirements-build.txt。")
+    if any(importlib.util.find_spec(dep) is None for dep in ("PyInstaller", "certifi", "olefile")):
+        parser.error("构建依赖不完整。请先运行 python3 -m pip install -r requirements-build.txt。")
 
     root = Path(__file__).resolve().parent
     app = (args.output or root / "K3Cloud Mac Bridge.app").expanduser().absolute()
@@ -39,14 +59,16 @@ def main():
     (contents / "Resources").mkdir()
     info = {
         "CFBundleName": "K3Cloud Mac Bridge", "CFBundleDisplayName": "金蝶文档下载助手",
-        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.15",
-        "CFBundleShortVersionString": "0.15", "CFBundleExecutable": "K3CloudMacBridge",
+        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.16",
+        "CFBundleShortVersionString": "0.16", "CFBundleExecutable": "K3CloudMacBridge",
         "CFBundlePackageType": "APPL", "CFBundleIconFile": "AppIcon.icns", "NSHighResolutionCapable": True,
         "LSMinimumSystemVersion": "15.0",
         "CFBundleURLTypes": [{"CFBundleURLName": "K3Cloud File Download", "CFBundleURLSchemes": ["k3cloud"], "CFBundleTypeRole": "Viewer"}],
     }
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     try:
+        import olefile
+        shutil.copyfile(Path(olefile.__file__).with_name("LICENSE.txt"), contents / "Resources/olefile-LICENSE.txt")
         subprocess.run([
             compiler, "-target", "arm64-apple-macosx15.0", str(root / "src/main.swift"),
             "-o", str(contents / "MacOS/K3CloudMacBridge"), "-framework", "AppKit",
@@ -72,6 +94,7 @@ def main():
                 "--specpath", str(work), str(root / "src/bridge.py"),
             ], check=True)
             runtime = work / "dist/K3CloudBridge"
+            check_runtime(runtime, work)
             shutil.copy2(runtime, contents / "Resources/K3CloudBridge")
         subprocess.run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
         if not args.no_register:

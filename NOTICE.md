@@ -12,6 +12,8 @@
 
 `assets/AppIcon.png` 不在 MIT License 授权范围内；其权利归原权利人所有。第三方组件也继续适用各自的许可证。构建包包含 certifi 的 CA 证书包，遵循其 Mozilla Public License 2.0 许可。
 
+旧版 PPT 结构检查使用 [olefile 0.47](https://github.com/decalage2/olefile)，遵循其 BSD 许可证。
+
 ## 使用责任
 
 使用者应自行确认其有权访问相关 K3Cloud 服务和文件，并自行遵守适用的服务条款、公司规定及法律要求。使用者对其使用本项目的行为及后果负责。项目按现状提供，不作任何明示或默示保证；责任限制以 MIT License 和适用法律为准。

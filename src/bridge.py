@@ -24,6 +24,7 @@ import struct
 import zlib
 import zipfile
 import certifi
+import olefile
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler, ProxyHandler
@@ -36,7 +37,8 @@ WAREHOUSE_ROOTS = {
 }
 DESTINATION = Path.home() / "Downloads" / "K3Cloud"
 MAX_BYTES = 1024 * 1024 * 1024
-SUPPORTED_EXTENSIONS = {".pdf", ".zip", ".xlsx"}
+SUPPORTED_EXTENSIONS = {".pdf", ".zip", ".xlsx", ".ppt", ".pptx"}
+OLE_MAGIC = bytes.fromhex("D0 CF 11 E0 A1 B1 1A E1")
 DIAGNOSTIC_PATH = Path.home() / "Library" / "Logs" / "K3CloudMacBridge" / "latest-error.json"
 
 
@@ -304,11 +306,22 @@ def validate_document(path: Path, extension: str):
             if not source.read(8).startswith(b"%PDF-"):
                 raise BridgeError("服务器返回的文件不是 PDF。")
         return
-    if extension not in {".zip", ".xlsx"}:
-        raise BridgeError("当前版本支持 PDF、ZIP 和 XLSX 文档。")
+    if extension == ".ppt":
+        try:
+            with olefile.OleFileIO(str(path)) as doc:
+                if doc.get_type("PowerPoint Document") != olefile.STGTY_STREAM:
+                    raise BridgeError("文件缺少 PPT 演示文稿数据。")
+        except (OSError, ValueError, struct.error):
+            raise BridgeError("服务器返回的 PPT 文件结构不完整。") from None
+        return
+    if extension not in {".zip", ".xlsx", ".pptx"}:
+        raise BridgeError("当前版本支持 PDF、ZIP、XLSX、PPT 和 PPTX 文档。")
     try:
         with zipfile.ZipFile(path) as archive:
-            if extension == ".xlsx":
+            if extension == ".pptx":
+                if not {"[Content_Types].xml", "_rels/.rels", "ppt/presentation.xml"} <= set(archive.namelist()):
+                    raise BridgeError("文件缺少 PPTX 演示文稿结构。")
+            elif extension == ".xlsx":
                 names = set(archive.namelist())
                 if not {"[Content_Types].xml", "_rels/.rels", "xl/workbook.xml"} <= names:
                     raise BridgeError("服务器返回的文件缺少 XLSX 工作簿结构。")
@@ -324,7 +337,7 @@ def unpack_file(source: Path, target: Path, expected_hash: str, extension: str =
         with source.open("rb", buffering=0) as packed, target.open("wb") as output:
             header = packed.read(1024)
             chunks = None
-            if header.startswith((b"%PDF-", b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
+            if (extension == ".ppt" and header.startswith(OLE_MAGIC)) or header.startswith((b"%PDF-", b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
                 packed.seek(0)
                 decoded = packed
             elif header[:8] in (b"KD_C_PLM", b"LD_C_PLM"):
@@ -449,7 +462,7 @@ class Client:
             raise BridgeError("下载任务的文件名无效。")
         extension = Path(name).suffix.lower()
         if extension not in SUPPORTED_EXTENSIONS:
-            raise BridgeError("当前版本支持 PDF、ZIP 和 XLSX 文档。")
+            raise BridgeError("当前版本支持 PDF、ZIP、XLSX、PPT 和 PPTX 文档。")
         file_id = document["Id"]
         uuid.UUID(file_id)  # Validate identity while retaining the warehouse's spelling.
         roots = []
