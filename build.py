@@ -65,8 +65,8 @@ def main():
     (contents / "Resources").mkdir()
     info = {
         "CFBundleName": "K3Cloud Mac Bridge", "CFBundleDisplayName": "金蝶文档下载助手",
-        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.16.1",
-        "CFBundleShortVersionString": "0.16.1", "CFBundleExecutable": "K3CloudMacBridge",
+        "CFBundleIdentifier": "local.ycl.k3cloud-mac-bridge", "CFBundleVersion": "0.16.2",
+        "CFBundleShortVersionString": "0.16.2", "CFBundleExecutable": "K3CloudMacBridge",
         "CFBundlePackageType": "APPL", "CFBundleIconFile": "AppIcon.icns", "NSHighResolutionCapable": True,
         "LSMinimumSystemVersion": "15.0",
         "CFBundleURLTypes": [{"CFBundleURLName": "K3Cloud File Download", "CFBundleURLSchemes": ["k3cloud"], "CFBundleTypeRole": "Viewer"}],

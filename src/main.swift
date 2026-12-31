@@ -152,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let process = Process()
         process.executableURL = bridge
+        process.arguments = ["--interactive"]
         let input = Pipe(), output = Pipe()
         process.standardInput = input
         process.standardOutput = output
@@ -161,14 +162,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             return ["ok": false, "message": "无法启动下载程序（系统错误码 \((error as NSError).code)）。请重新解压完整应用。"]
         }
+        let data: Data
         do {
-            try input.fileHandleForWriting.write(contentsOf: Data(raw.utf8))
+            try input.fileHandleForWriting.write(contentsOf: Data((raw + "\n").utf8))
+            var line = Data()
+            while true {
+                let chunk = output.fileHandleForReading.availableData
+                if chunk.isEmpty { break }
+                line.append(chunk)
+                guard line.last == 10 else { continue }
+                guard let prompt = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+                      let name = prompt["confirm"] as? String else { break }
+                let approved = DispatchQueue.main.sync {
+                    let alert = NSAlert()
+                    alert.messageText = "确认下载这份文档？"
+                    alert.informativeText = "金蝶只返回了一份文档，但没有明确标记为已选。请核对文件名，确认与网页中勾选的一致。\n\n" + name
+                    alert.addButton(withTitle: "取消")
+                    alert.addButton(withTitle: "确认下载")
+                    NSApp.activate(ignoringOtherApps: true)
+                    return alert.runModal() == .alertSecondButtonReturn
+                }
+                try input.fileHandleForWriting.write(contentsOf: Data((approved ? "yes\n" : "no\n").utf8))
+                line.removeAll()
+            }
+            data = line
             try input.fileHandleForWriting.close()
         } catch {
             try? input.fileHandleForWriting.close()
             return ["ok": false, "message": "未能传递下载任务（错误码 \((error as NSError).code)）。"]
         }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               result["ok"] is Bool else {

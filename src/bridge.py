@@ -552,11 +552,26 @@ class Client:
         files = data["CadDataStructs"]
         if not isinstance(files, list) or not files or any(not isinstance(f, dict) for f in files):
             raise BridgeError("批量任务缺少有效的文档清单。")
-        # A collection with root markers distinguishes selected documents from references.
+        self.stage = "识别已选文档"
         if any("IsRoot" in f for f in files):
-            files = [f for f in files if str(f.get("IsRoot")).lower() in {"true", "1"}]
-            if not files:
-                raise BridgeError("任务中没有标记为已选的文档。")
+            selected = [f for f in files if str(f.get("IsRoot")).strip().lower() in {"true", "1"}]
+            if selected:
+                files = selected
+            elif task.get("FileId"):
+                try:
+                    target = str(uuid.UUID(task["FileId"]))
+                except (ValueError, TypeError, AttributeError):
+                    raise BridgeError("任务文件编号无效，请单独勾选目标文件并点击“浏览文档”。") from None
+                files = [select_file_record(files, target)]
+            elif len(files) == 1 and getattr(self, "interactive", False):
+                name = files[0].get("FileName")
+                if not isinstance(name, str) or not name or not name.isprintable() or len(name) > 255:
+                    raise BridgeError("无法确认文件名，请单独勾选目标文件并点击“浏览文档”。")
+                print(compact({"confirm": name}), flush=True)
+                if sys.stdin.readline(8).strip() != "yes":
+                    raise BridgeError("已取消下载，请在网页核对勾选的文档。")
+            else:
+                raise BridgeError(f"任务返回 {len(files)} 条记录，无法区分所选文件和关联文件。请只勾选一份并点击“浏览文档”。")
         paths, failures = [], []
         for index, document in enumerate(files, 1):
             self.stage = "解析批量文档"
@@ -611,8 +626,10 @@ def main():
     os.umask(0o077)
     client = None
     try:
-        link = sys.stdin.read(32769).strip()
+        interactive = sys.argv[1:] == ["--interactive"]
+        link = sys.stdin.readline(32770).strip() if interactive else sys.stdin.read(32769).strip()
         client = Client(link)
+        client.interactive = interactive
         result = client.run()
         print(compact(result), flush=True)
         return 0 if result["ok"] else 1
